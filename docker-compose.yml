@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: webhook-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-webhook_dev_password}
+      POSTGRES_DB: webhook_processor
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d webhook_processor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: reliable-webhook-backend:latest
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment: &backend-env
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-webhook_dev_password}@postgres:5432/webhook_processor?schema=public
+      MAX_ATTEMPTS: 5
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    image: reliable-webhook-backend:latest
+    container_name: webhook-api
+    restart: unless-stopped
+    command: ["npm", "run", "start:prod"]
+    environment: *backend-env
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-1:
+    image: reliable-webhook-backend:latest
+    container_name: webhook-worker-1
+    restart: unless-stopped
+    command: ["npm", "run", "start:worker"]
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-2:
+    image: reliable-webhook-backend:latest
+    container_name: webhook-worker-2
+    restart: unless-stopped
+    command: ["npm", "run", "start:worker"]
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000
+    container_name: webhook-frontend
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

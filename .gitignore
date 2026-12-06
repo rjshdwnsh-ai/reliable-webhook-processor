@@ -1,0 +1,28 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.next/
+**/.next/
+coverage/
+**/coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Generated files
+**/generated/
+*.tsbuildinfo
+
+# AI editor and agent configuration
+.agents/
+.claude/
+.windsurf/
+**/.agents/
+**/.claude/
+**/.windsurf/
+AGENTS.md
+**/AGENTS.md
+skills-lock.json
+**/skills-lock.json
